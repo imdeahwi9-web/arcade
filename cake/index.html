@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko" data-title="cake">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>케이크 타워 | 로비케이드</title>
+<meta name="claude:search" content="좌우로 미끄러지는 케이크 층을 탭해서 쌓는 미니멀 원터치 타워 쌓기 게임. 어긋난 부분은 잘려 떨어지고 정확히 맞추면 콤보가 쌓인다. 밝은 회색 바탕에 단색 직사각형 층과 높이 눈금자만 쓴 플랫한 스태커 게임이며 여섯 개 언어를 지원한다.">
+<meta name="description" content="Cake Tower · 케이크 타워: stack sliding cake layers as precisely as you can. Free one-touch browser game, no install. 움직이는 케이크 층을 딱 맞춰 쌓는 무료 웹게임.">
+<link rel="canonical" href="https://rovikade.github.io/arcade/cake/">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../shared/flat.css">
+<style>
+/* VOICE minimal, cheerful but calm
+   IDEA a measured cross-section drawing of a layer cake beside a height ruler
+   PICTURE flat colour layers on a thin stand, ruler ticks on the right edge
+   COLOUR white page, cool grey field, black ink, six flat flavour colours, red accent #e5484d
+   TYPE Pretendard only, tabular figures
+   LAYOUT nav, title row with scores over a rule, tall board; same on phone */
+:root{color-scheme:light;--bg:#ffffff;--field:#f2f3f5;--ink:#141414;--mute:#83858b;--line:#e4e5e8;--accent:#e5484d;--w:560px;--ov-y:flex-start}
+.ov{padding:9% 16px 0}
+</style>
+<script src="../shared/core.js"></script>
+</head>
+<body>
+<nav class="bar"><a href="../" data-t="home">← 게임 목록</a><span id="tools" data-sound></span></nav>
+<header><h1 data-t="cake">케이크 타워</h1><div class="sc"><span><i data-t="floors">층</i><b id="s">0</b></span><span><i data-t="best">최고</i><b id="b">0</b></span></div></header>
+<div class="box"><canvas id="c" aria-label="Cake Tower"></canvas>
+<div class="ov" id="ov"><p id="msg"></p></div></div>
+<script>
+{
+const A=window.A,cv=document.getElementById('c'),ctx=cv.getContext('2d'),ov=document.getElementById('ov'),msg=document.getElementById('msg'),sEl=document.getElementById('s'),bEl=document.getElementById('b');
+const C={ink:'#141414',mute:'#a3a5ab',line:'#d9dbe0',accent:'#e5484d'};
+let W=300,H=500,k=1;
+const size=()=>{const d=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);k=Math.min(W/360,H/560)};
+const ro=new ResizeObserver(size);ro.observe(cv);
+let best=0;try{best=+localStorage.getItem('cake-best')||0}catch(e){}
+bEl.textContent=best;
+window.claude?.hot?.snapshot?.(()=>({best}));
+const LH=30,BASE=220;
+/* 맛별 단색: 딸기, 바닐라, 말차, 초콜릿, 블루베리, 라벤더 */
+const FL=['#ef6461','#f4c95d','#7cc68d','#8a6552','#5aa9e6','#a77fd6'];
+const S={mode:'ready',stack:[],cur:null,fall:[],cam:0,camT:0,combo:0,t:0,flash:0,sp:[],pops:[],newBest:false};
+function pose(){S.stack=[{x:0,w:BASE,c:0},{x:-6,w:BASE-12,c:1},{x:-6,w:BASE-12,c:2},{x:4,w:BASE-32,c:3}];S.cur={x:-120,w:BASE-32,c:4,dir:1,spd:0};S.cam=S.camT=0}
+pose();
+function show(){if(S.mode==='play'){ov.classList.add('hide');return}ov.classList.remove('hide');
+ const a=document.createElement('span'),b=document.createElement('small');
+ if(S.mode==='ready'){a.textContent=A.t('cakeStart');b.textContent=A.t('cakeHint')}
+ else{a.textContent=A.t('cakeOver',{n:S.stack.length-1})+(S.newBest?' · '+A.t('newbest'):'');b.textContent=A.t('again')}
+ msg.replaceChildren(a,b)}
+A.onLang(show);show();
+function newLayer(){const top=S.stack[S.stack.length-1],n=S.stack.length,dir=n%2?1:-1;S.cur={x:-dir*230,w:top.w,c:n%FL.length,dir,spd:Math.min(340,150+n*7)}}
+function reset(){Object.assign(S,{mode:'play',stack:[{x:0,w:BASE,c:0}],fall:[],cam:0,camT:0,combo:0,t:0,flash:0,sp:[],pops:[],newBest:false});newLayer();sEl.textContent=0;show();A.sfx.start()}
+function drop(){const top=S.stack[S.stack.length-1],c=S.cur,d=c.x-top.x,y=S.stack.length*LH;
+ if(Math.abs(d)<5){c.x=top.x;S.combo++;S.flash=.4;if(S.combo>=3)c.w=Math.min(BASE,c.w+8);spark(c.x,c.w,y);A.sfx.perfect(Math.min(9,S.combo-1));S.pops.push({x:c.x,y:y+LH*2,txt:A.t('perfect')+(S.combo>1?' ×'+S.combo:''),l:.9})}
+ else{S.combo=0;const ov2=c.w-Math.abs(d);if(ov2<=0){S.fall.push({x:c.x,w:c.w,y,vy:0,r:0,vr:(d>0?1:-1)*1.5,c:c.c});S.cur=null;return over()}
+  const nx=top.x+d/2,cutW=Math.abs(d),cutX=d>0?nx+ov2/2+cutW/2:nx-ov2/2-cutW/2;
+  S.fall.push({x:cutX,w:cutW,y,vy:0,r:0,vr:(d>0?1:-1)*2,c:c.c});c.x=nx;c.w=ov2;A.sfx.thud(S.stack.length)}
+ S.stack.push({x:c.x,w:c.w,c:c.c,land:.2});const n=S.stack.length-1;sEl.textContent=n;S.camT=Math.max(0,n*LH-200);newLayer()}
+function spark(x,w,y){for(let i=0;i<10;i++){const a=Math.random()*6.28;S.sp.push({x:x+(Math.random()-.5)*w,y:y+LH,vx:Math.cos(a)*90,vy:Math.abs(Math.sin(a))*120+30,l:.5})}}
+function over(){S.mode='over';S.t=0;const n=S.stack.length-1;S.newBest=n>best;if(S.newBest){best=n;try{localStorage.setItem('cake-best',best)}catch(e){}bEl.textContent=best}A.sfx.crash();show()}
+function act(){A.unlock();if(S.mode==='play'&&S.cur)drop();else if(S.mode==='ready'||S.t>.6)reset()}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();act()});
+addEventListener('keydown',e=>{if(['Space','Enter','ArrowDown'].includes(e.code)&&e.target.tagName!=='SELECT'){e.preventDefault();act()}});
+function step(dt){S.t+=dt;S.flash=Math.max(0,S.flash-dt);S.cam+=(S.camT-S.cam)*Math.min(1,dt*5);
+ const c=S.cur;if(c&&S.mode==='play'){c.x+=c.dir*c.spd*dt;if(c.x>230){c.x=230;c.dir=-1}if(c.x<-230){c.x=-230;c.dir=1}}
+ if(c&&S.mode==='ready')c.x=Math.sin(S.t*1.4)*120;
+ for(const s of S.stack)if(s.land)s.land=Math.max(0,s.land-dt);
+ for(const f of S.fall){f.vy-=900*dt;f.y+=f.vy*dt;f.r+=f.vr*dt}S.fall=S.fall.filter(f=>f.y>S.cam-700);
+ for(const p of S.sp){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy-=300*dt;p.l-=dt}S.sp=S.sp.filter(p=>p.l>0);
+ for(const p of S.pops){p.y+=40*dt;p.l-=dt}S.pops=S.pops.filter(p=>p.l>0)}
+const X=x=>W/2+x*k,Y=y=>H-(110+y-S.cam)*k;
+function layer(x,y,w,ci,a,sq){const l=X(x-w/2),ww=w*k,hh=(LH-2)*k*(sq||1),t=Y(y)-hh;ctx.globalAlpha=a??1;ctx.fillStyle=FL[ci];ctx.fillRect(l,t,ww,hh);ctx.globalAlpha=1}
+function draw(){ctx.clearRect(0,0,W,H);
+ const sy=Y(0),rx=W-14;
+ ctx.font='500 11px "Pretendard Variable",Pretendard,system-ui,sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+ for(let n=0;n<=400;n++){const yy=Y(n*LH);if(yy<-10)break;if(yy>sy+1)continue;const major=n%5===0;ctx.fillStyle=major?C.mute:C.line;ctx.fillRect(rx-(major?10:5),Math.round(yy),major?10:5,1);if(major&&n>0)ctx.fillText(n,rx-14,yy)}
+ ctx.fillStyle=C.ink;ctx.fillRect(W/2-140*k,sy,280*k,3);ctx.fillRect(W/2-2,sy+3,4,56*k);ctx.fillRect(W/2-48*k,sy+56*k,96*k,3);
+ if(best>0){const by=Y(best*LH);if(by>0&&by<sy){ctx.strokeStyle=C.accent;ctx.setLineDash([3,4]);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(12,by);ctx.lineTo(rx-40,by);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=C.accent;ctx.textAlign='left';ctx.fillText(A.t('best')+' '+best,14,by-9)}}
+ S.stack.forEach((s,i)=>layer(s.x,i*LH,s.w,s.c,1,1-(s.land||0)*.3));
+ const top=S.stack[S.stack.length-1],n=S.stack.length;
+ if(S.cur&&S.mode==='play'){ctx.fillStyle=C.line;for(const e of[-1,1])ctx.fillRect(Math.round(X(top.x+e*top.w/2)),Y(n*LH+LH*2.2),1,LH*2.2*k)}
+ if(S.cur)layer(S.cur.x,n*LH,S.cur.w,S.cur.c);
+ if(S.mode!=='play'&&top){ctx.fillStyle=C.accent;ctx.beginPath();ctx.arc(X(top.x),Y(n*LH)-9*k,8*k,0,6.2832);ctx.fill()}
+ for(const f of S.fall){ctx.save();const fx=X(f.x),fy=Y(f.y+LH/2);ctx.translate(fx,fy);ctx.rotate(f.r);ctx.translate(-fx,-fy);layer(f.x,f.y,f.w,f.c,.85);ctx.restore()}
+ ctx.fillStyle=C.ink;for(const p of S.sp){ctx.globalAlpha=p.l/.5;ctx.fillRect(X(p.x)-1.5,Y(p.y)-1.5,3,3)}ctx.globalAlpha=1;
+ ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.font='600 '+Math.round(Math.max(14,18*k))+'px "Pretendard Variable",Pretendard,system-ui,sans-serif';ctx.fillStyle=C.ink;
+ for(const p of S.pops){ctx.globalAlpha=Math.min(1,p.l*2);ctx.fillText(p.txt,X(p.x),Y(p.y))}ctx.globalAlpha=1}
+let last=performance.now();
+function loop(n){const dt=Math.max(0,Math.min(.05,(n-last)/1000));last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

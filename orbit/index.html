@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko" data-title="orbit">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>궤도 수확 | 로비케이드</title>
+<meta name="claude:search" content="한 번의 탭으로 플레이하는 미니멀 아케이드 게임. 작은 행성 주위를 도는 우주선이 안쪽과 바깥쪽 궤도를 오가며 별을 모으고 운석을 피한다. 검은 바탕에 얇은 선과 단색 도형만 쓴 플랫한 원터치 게임이며 여섯 개 언어를 지원한다.">
+<meta name="description" content="Orbit Harvest · 궤도 수확: tap to switch orbits, collect stars and dodge meteors. Free one-touch browser game, no install. 탭 한 번으로 궤도를 바꿔 별을 모으는 무료 웹게임.">
+<link rel="canonical" href="https://rovikade.github.io/arcade/orbit/">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../shared/flat.css">
+<style>
+/* VOICE minimal, quiet arcade
+   IDEA a flat orrery diagram: two orbit lines around one solid planet
+   PICTURE the board itself, thin rings, one orange disc, white ship
+   COLOUR near-black ground, white ink, signal orange #ff5a36, star yellow #ffc83d
+   TYPE Pretendard only, tabular figures for score
+   LAYOUT nav, title row with scores over a rule, square board; same on phone */
+:root{color-scheme:dark;--bg:#0c0c0e;--field:#141417;--ink:#f2f2f2;--mute:#8a8a93;--line:#26262c;--accent:#ff5a36;--w:640px}
+</style>
+<script src="../shared/core.js"></script>
+</head>
+<body>
+<nav class="bar"><a href="../" data-t="home">← 게임 목록</a><span id="tools" data-sound></span></nav>
+<header><h1 data-t="orbit">궤도 수확</h1><div class="sc"><span><i data-t="score">점수</i><b id="s">0</b></span><span><i data-t="best">최고</i><b id="b">0</b></span></div></header>
+<div class="box"><canvas id="c" aria-label="Orbit Harvest"></canvas>
+<div class="ov" id="ov"><p id="msg"></p></div></div>
+<script>
+{
+const A=window.A,cv=document.getElementById('c'),ctx=cv.getContext('2d'),ov=document.getElementById('ov'),msg=document.getElementById('msg'),sEl=document.getElementById('s'),bEl=document.getElementById('b');
+const C={ring:'#2e2e35',ringOn:'#f2f2f2',planet:'#ff5a36',star:'#ffc83d',rock:'#55555e',ship:'#f2f2f2',dot:'#f2f2f2',danger:'#ff5a36',text:'#f2f2f2'};
+let W=300,H=300,cx=150,cy=150,R=150;
+const size=()=>{const d=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);cx=W/2;cy=H/2;R=Math.min(W,H)/2};
+const ro=new ResizeObserver(size);ro.observe(cv);
+let best=0;try{best=+localStorage.getItem('orbit-best')||0}catch(e){}
+bEl.textContent=best;
+window.claude?.hot?.snapshot?.(()=>({best}));
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const sky=Array.from({length:46},()=>({x:rnd(),y:rnd(),r:rnd()<.2?1.4:.8}));
+const S={mode:'ready',ang:-1.2,lane:1,rad:1,spd:1.1,score:0,items:[],spawn:0,parts:[],pops:[],trail:[],shake:0,t:0,combo:0,lastStar:-9,newBest:false};
+const radAt=f=>R*(.4+.32*f);
+function pose(){S.items=[{kind:'star',lane:1,a:-.4,v:0,life:99,rot:0},{kind:'star',lane:0,a:.5,v:0,life:99,rot:1},{kind:'rock',lane:1,a:1.3,v:0,life:99,rot:2},{kind:'star',lane:1,a:2.4,v:0,life:99,rot:3},{kind:'rock',lane:0,a:3.3,v:0,life:99,rot:4}]}
+pose();
+function show(){if(S.mode==='play'){ov.classList.add('hide');return}ov.classList.remove('hide');
+ const a=document.createElement('span'),b=document.createElement('small');
+ if(S.mode==='ready'){a.textContent=A.t('orbitStart');b.textContent=A.t('orbitHint')}
+ else{a.textContent=A.t('orbitOver',{n:S.score})+(S.newBest?' · '+A.t('newbest'):'');b.textContent=A.t('again')}
+ msg.replaceChildren(a,b)}
+A.onLang(show);show();
+function reset(){Object.assign(S,{mode:'play',ang:-Math.PI/2,lane:1,rad:1,spd:1.1,score:0,items:[],spawn:.6,parts:[],pops:[],trail:[],shake:0,combo:0,lastStar:-9,newBest:false,t:0});spawn();spawn();sEl.textContent=0;show();A.sfx.start()}
+function act(){A.unlock();if(S.mode==='play'){S.lane^=1;A.sfx.tap()}else if(S.mode==='ready'||S.t>.6)reset()}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();act()});
+addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','Enter'].includes(e.code)&&e.target.tagName!=='SELECT'){e.preventDefault();act()}});
+/* 처음 2.5초는 별만 나오고, 운석은 더 멀리서 생겨서 시작하자마자 부딪히지 않는다 */
+function spawn(){const kind=S.mode==='play'&&S.t>2.5&&Math.random()<.4?'rock':'star';const lane=Math.random()<.5?0:1;const a=S.ang+(kind==='rock'?2.6:1.7)+Math.random()*2.2;
+ if(S.items.some(o=>Math.abs(o.a-a)<.4))return;
+ S.items.push({kind,lane,a,v:kind==='rock'?-(.15+Math.random()*.3):0,life:kind==='star'?8:11,rot:Math.random()*6,born:0})}
+function burst(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=40+Math.random()*120;S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.4+Math.random()*.4,c})}}
+function over(){S.mode='over';S.t=0;S.shake=.3;S.newBest=S.score>best;if(S.newBest){best=S.score;try{localStorage.setItem('orbit-best',best)}catch(e){}bEl.textContent=best}A.sfx.crash();show()}
+function step(dt){
+ S.t+=dt;S.shake=Math.max(0,S.shake-dt);
+ for(const p of S.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.93;p.vy*=.93;p.l-=dt}
+ S.parts=S.parts.filter(p=>p.l>0);
+ for(const p of S.pops){p.y-=30*dt;p.l-=dt}S.pops=S.pops.filter(p=>p.l>0);
+ for(const o of S.items){o.rot+=dt*(o.kind==='star'?1.2:.4);o.born=Math.max(0,Math.min(1,(o.born||0)+dt*4))}
+ const sr=radAt(S.rad),sx=cx+Math.cos(S.ang)*sr,sy=cy+Math.sin(S.ang)*sr;
+ S.trail.unshift({x:sx,y:sy});if(S.trail.length>12)S.trail.pop();
+ if(S.mode==='ready'){S.ang+=dt*.5;S.rad+=(S.lane-S.rad)*Math.min(1,dt*10);return}
+ if(S.mode!=='play')return;
+ S.spd=Math.min(2.8,1.1+S.score*.03);
+ S.ang+=dt*S.spd;S.rad+=(S.lane-S.rad)*Math.min(1,dt*14);
+ S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=Math.max(.3,.9-S.score*.01)}
+ const hit=R*.075;
+ for(const o of S.items){o.a+=o.v*dt;o.life-=dt;
+  const r=radAt(o.lane),x=cx+Math.cos(o.a)*r,y=cy+Math.sin(o.a)*r;
+  if(Math.hypot(x-sx,y-sy)<hit*(o.kind==='rock'?.9:1.35)){
+   if(o.kind==='star'){o.life=-1;S.combo=S.t-S.lastStar<2.2?S.combo+1:1;S.lastStar=S.t;const pts=1+Math.floor(S.combo/5);S.score+=pts;sEl.textContent=S.score;
+    burst(x,y,C.star,8);S.pops.push({x,y:y-14,txt:'+'+pts+(S.combo>2?' · '+A.t('combo')+' '+S.combo:''),l:.8});A.sfx.coin(Math.min(9,S.combo-1))}
+   else{burst(sx,sy,C.ship,18);burst(sx,sy,C.planet,10);over()}}}
+ S.items=S.items.filter(o=>o.life>0)}
+function draw(){
+ if(R<20)return;
+ ctx.save();ctx.clearRect(0,0,W,H);
+ if(S.shake>0)ctx.translate((Math.random()-.5)*S.shake*16,(Math.random()-.5)*S.shake*16);
+ ctx.fillStyle=C.dot;ctx.globalAlpha=.22;for(const s of sky)ctx.fillRect(s.x*W,s.y*H,s.r,s.r);ctx.globalAlpha=1;
+ for(const f of[0,1]){const on=f===S.lane&&S.mode==='play';ctx.beginPath();ctx.arc(cx,cy,radAt(f),0,6.2832);ctx.strokeStyle=on?C.ringOn:C.ring;ctx.lineWidth=on?1.5:1;ctx.stroke()}
+ ctx.fillStyle=C.planet;ctx.beginPath();ctx.arc(cx,cy,R*.2,0,6.2832);ctx.fill();
+ for(const o of S.items){const r=radAt(o.lane),x=cx+Math.cos(o.a)*r,y=cy+Math.sin(o.a)*r,z=R*.05*(o.born??1),fade=Math.max(0,Math.min(1,o.life));ctx.globalAlpha=fade;
+  if(o.kind==='star'){ctx.save();ctx.translate(x,y);ctx.rotate(o.rot);ctx.fillStyle=C.star;ctx.fillRect(-z*.7,-z*.7,z*1.4,z*1.4);ctx.restore()}
+  else{let ahead=(o.a-S.ang)%6.2832;if(ahead<0)ahead+=6.2832;const danger=S.mode==='play'&&o.lane===S.lane&&ahead<1.1;
+   ctx.fillStyle=C.rock;ctx.beginPath();ctx.arc(x,y,z,0,6.2832);ctx.fill();
+   if(danger){ctx.strokeStyle=C.danger;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,z+5,0,6.2832);ctx.stroke()}}}
+ ctx.globalAlpha=1;
+ if(S.mode!=='over'){
+  if(S.mode==='play'&&S.trail.length>2){ctx.strokeStyle=C.ship;ctx.lineWidth=1.5;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(S.trail[0].x,S.trail[0].y);for(const p of S.trail)ctx.lineTo(p.x,p.y);ctx.stroke();ctx.globalAlpha=1}
+  const sr=radAt(S.rad),sx=cx+Math.cos(S.ang)*sr,sy=cy+Math.sin(S.ang)*sr,z=R*.055;
+  ctx.save();ctx.translate(sx,sy);ctx.rotate(S.ang+Math.PI);ctx.fillStyle=C.ship;ctx.beginPath();ctx.moveTo(0,-z*1.2);ctx.lineTo(z*.75,z*.8);ctx.lineTo(0,z*.4);ctx.lineTo(-z*.75,z*.8);ctx.closePath();ctx.fill();ctx.restore()}
+ for(const p of S.parts){ctx.globalAlpha=Math.max(0,p.l/.8);ctx.fillStyle=p.c;ctx.fillRect(p.x-1.5,p.y-1.5,3,3)}
+ ctx.globalAlpha=1;ctx.textAlign='center';ctx.font='600 13px "Pretendard Variable",Pretendard,system-ui,sans-serif';ctx.fillStyle=C.text;
+ for(const p of S.pops){ctx.globalAlpha=Math.min(1,p.l*2);ctx.fillText(p.txt,p.x,p.y)}
+ ctx.restore()}
+let last=performance.now();
+function loop(n){const dt=Math.max(0,Math.min(.05,(n-last)/1000));last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

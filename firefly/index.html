@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko" data-title="firefly">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>반딧불 정원 | 로비케이드</title>
+<meta name="claude:search" content="손가락이나 마우스, 방향키로 반딧불이를 움직여 꺼져 가는 등불에 다시 불을 붙이는 미니멀 아케이드 게임. 박쥐에 닿으면 목숨이 줄고, 등불 하나라도 완전히 꺼지면 끝난다. 짙은 초록 단색 바탕에 주황 등불과 연두 반딧불만 있는 플랫한 생존 게임이며 여섯 개 언어를 지원한다.">
+<meta name="description" content="Firefly Garden · 반딧불 정원: guide a firefly to relight fading lanterns and dodge bats. Free browser game, no install. 반딧불이로 꺼져 가는 등불을 밝히는 무료 웹게임.">
+<link rel="canonical" href="https://rovikade.github.io/arcade/firefly/">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../shared/flat.css">
+<style>
+/* VOICE minimal, hushed night
+   IDEA a flat night diagram: lantern positions on strings, one moving point of light
+   PICTURE solid lanterns with energy lines, a lime firefly, black bat chevrons
+   COLOUR deep green ground, pale ink, lantern amber #ffb000, firefly lime #c6f432
+   TYPE Pretendard only, tabular figures
+   LAYOUT nav, title row with lives and scores over a rule, garden board; same on phone */
+:root{color-scheme:dark;--bg:#0c1714;--field:#11201b;--ink:#eef3ef;--mute:#7d9187;--line:#21362e;--accent:#ffb000;--w:720px}
+canvas{touch-action:none;cursor:crosshair}
+.ov{padding-bottom:2%}
+.ov p{background:transparent}
+</style>
+<script src="../shared/core.js"></script>
+</head>
+<body>
+<nav class="bar"><a href="../" data-t="home">← 게임 목록</a><span id="tools" data-sound></span></nav>
+<header><h1 data-t="firefly">반딧불 정원</h1><div class="sc"><span><i data-t="lives">목숨</i><span class="lives" id="l"></span></span><span><i data-t="score">점수</i><b id="s">0</b></span><span><i data-t="best">최고</i><b id="b">0</b></span></div></header>
+<div class="box"><canvas id="c" aria-label="Firefly Garden"></canvas>
+<div class="ov" id="ov"><p id="msg"></p></div></div>
+<script>
+{
+const A=window.A,cv=document.getElementById('c'),ctx=cv.getContext('2d'),ov=document.getElementById('ov'),msg=document.getElementById('msg'),sEl=document.getElementById('s'),bEl=document.getElementById('b'),lEl=document.getElementById('l');
+const C={moon:'#dfe6df',ground:'#173029',horizon:'#21362e',string:'#3b5449',lit:'#ffb000',dim:'#5c4a2a',glow:'#ffb000',bar:'#2a4037',danger:'#ff5a4e',bat:'#050b09',fly:'#c6f432',text:'#eef3ef'};
+let W=400,H=500;
+const size=()=>{const d=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
+const ro=new ResizeObserver(size);ro.observe(cv);
+let best=0;try{best=+localStorage.getItem('firefly-best')||0}catch(e){}
+bEl.textContent=best;
+window.claude?.hot?.snapshot?.(()=>({best}));
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const motes=Array.from({length:18},()=>({x:rnd(),y:rnd()*.75,p:rnd()*6}));
+const S={mode:'ready',fx:.5,fy:.45,tx:.5,ty:.45,lan:[],bats:[],score:0,lives:3,t:0,inv:0,batT:2,keys:{},parts:[],pops:[],trail:[],combo:0,lastLit:-9,warnT:0,newBest:false};
+const SPOTS=[[.18,.38],[.5,.26],[.82,.38],[.3,.62],[.7,.62],[.5,.5]];
+function mkLan(n){S.lan=SPOTS.slice(0,n).map((p,i)=>({x:p[0],y:p[1],e:.55+.4*((i*37)%10)/10,sw:i,glow:0}))}
+function pose(){mkLan(5);S.lan[1].e=.15;S.bats=[{x:.75,y:.18,vx:-.12,vy:0,w:0}];S.fx=.42;S.fy=.33}
+pose();
+function hearts(){lEl.replaceChildren(...[0,1,2].map(i=>{const e=document.createElement('em');if(i>=S.lives)e.className='off';return e}));lEl.setAttribute('aria-label',S.lives+' / 3')}
+hearts();
+function show(){if(S.mode==='play'){ov.classList.add('hide');return}ov.classList.remove('hide');
+ const a=document.createElement('span'),b=document.createElement('small');
+ if(S.mode==='ready'){a.textContent=A.t('fireflyStart');b.textContent=A.t('fireflyHint')}
+ else{a.textContent=A.t('fireflyOver',{n:S.score})+(S.newBest?' · '+A.t('newbest'):'');b.textContent=A.t('again')}
+ msg.replaceChildren(a,b)}
+A.onLang(show);show();
+function reset(){Object.assign(S,{mode:'play',fx:.5,fy:.45,tx:.5,ty:.45,bats:[],score:0,lives:3,t:0,inv:0,batT:2.5,parts:[],pops:[],trail:[],combo:0,lastLit:-9,warnT:0,newBest:false});mkLan(3);sEl.textContent=0;hearts();show();A.sfx.start()}
+function over(){S.mode='over';S.t=0;S.newBest=S.score>best;if(S.newBest){best=S.score;try{localStorage.setItem('firefly-best',best)}catch(e){}bEl.textContent=best}A.sfx.crash();show()}
+function setT(e){const r=cv.getBoundingClientRect();S.tx=(e.clientX-r.left)/W;S.ty=(e.clientY-r.top)/H}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();A.unlock();if(S.mode==='ready'||(S.mode==='over'&&S.t>.6))reset();setT(e)});
+cv.addEventListener('pointermove',e=>{if(S.mode==='play')setT(e)});
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();A.unlock();if(S.mode==='ready'||(S.mode==='over'&&S.t>.6))reset()}
+ if(e.code.startsWith('Arrow')){e.preventDefault();S.keys[e.code]=1}});
+addEventListener('keyup',e=>{S.keys[e.code]=0});
+function burst(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=30+Math.random()*90;S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.4+Math.random()*.4,c})}}
+function step(dt){S.t+=dt;S.inv=Math.max(0,S.inv-dt);S.warnT=Math.max(0,S.warnT-dt);
+ for(const p of S.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.92;p.vy*=.92;p.l-=dt}S.parts=S.parts.filter(p=>p.l>0);
+ for(const p of S.pops){p.y-=30*dt;p.l-=dt}S.pops=S.pops.filter(p=>p.l>0);
+ for(const l of S.lan)l.glow=Math.max(0,l.glow-dt*2);
+ S.trail.unshift({x:S.fx*W,y:S.fy*H});if(S.trail.length>10)S.trail.pop();
+ if(S.mode==='ready'){S.fx=.42+Math.cos(S.t)*.05;S.fy=.33+Math.sin(S.t*1.3)*.04;for(const b of S.bats){b.w+=dt*10;b.x=.75+Math.sin(S.t*.6)*.05}return}
+ if(S.mode!=='play')return;
+ const K=S.keys,kx=(K.ArrowRight?1:0)-(K.ArrowLeft?1:0),ky=(K.ArrowDown?1:0)-(K.ArrowUp?1:0);
+ if(kx||ky){S.tx=Math.min(.97,Math.max(.03,S.fx+kx*.15));S.ty=Math.min(.95,Math.max(.05,S.fy+ky*.15))}
+ const sp=Math.min(1,dt*8);S.fx+=(S.tx-S.fx)*sp;S.fy+=(S.ty-S.fy)*sp;
+ const drain=.07+S.score*.002;let low=false;
+ for(const l of S.lan){l.e-=drain*dt;if(l.e<.25)low=true;
+  if(Math.hypot((l.x-S.fx)*W,(l.y-S.fy)*H)<Math.min(W,H)*.075&&l.e<.95){
+   S.combo=S.t-S.lastLit<1.6?S.combo+1:1;S.lastLit=S.t;const pts=(l.e<.3?3:1)+(S.combo>=3?1:0);S.score+=pts;sEl.textContent=S.score;l.e=1;l.glow=1;
+   burst(l.x*W,l.y*H,C.lit,8);S.pops.push({x:l.x*W,y:l.y*H-34,txt:'+'+pts+(S.combo>=3?' · '+A.t('combo')+' '+S.combo:''),l:.8});A.sfx.coin(Math.min(9,S.combo-1+(pts>2?2:0)))}
+  if(l.e<=0)return over()}
+ if(low&&!S.warnT){A.sfx.warn();S.warnT=.6}
+ const want=Math.min(SPOTS.length,3+Math.floor(S.score/12));if(S.lan.length<want){const p=SPOTS[S.lan.length];S.lan.push({x:p[0],y:p[1],e:1,sw:S.lan.length,glow:1})}
+ S.batT-=dt;if(S.batT<=0){const L=Math.random()<.5;S.bats.push({x:L?-.1:1.1,y:.12+Math.random()*.6,vx:(L?1:-1)*(.16+Math.random()*.1+S.score*.002),vy:(Math.random()-.5)*.08,w:0});S.batT=Math.max(1.1,3.2-S.score*.03)}
+ for(const b of S.bats){b.x+=b.vx*dt;b.y+=b.vy*dt+Math.sin(S.t*3+b.x*9)*.002;b.w+=dt*12;
+  if(!S.inv&&Math.hypot((b.x-S.fx)*W,(b.y-S.fy)*H)<Math.min(W,H)*.055){S.lives--;S.inv=1.5;S.combo=0;hearts();burst(S.fx*W,S.fy*H,C.danger,12);A.sfx.hurt();if(S.lives<=0)return over()}}
+ S.bats=S.bats.filter(b=>b.x>-.2&&b.x<1.2)}
+function lantern(l,now){const x=l.x*W,y=l.y*H,z=Math.min(W,H)*.04,e=Math.max(0,l.e),sw=Math.sin(now*1.2+l.sw)*.04;
+ ctx.fillStyle=C.string;ctx.fillRect(Math.round(x),y-z*3.2,1,z*1.9);
+ ctx.save();ctx.translate(x,y-z*1.3);ctx.rotate(sw);ctx.translate(-x,-(y-z*1.3));
+ if(e>0){ctx.globalAlpha=.06+.06*e+.1*l.glow;ctx.fillStyle=C.glow;ctx.beginPath();ctx.arc(x,y,z*(1.5+1.1*e),0,6.2832);ctx.fill();ctx.globalAlpha=1}
+ ctx.fillStyle=e>.3?C.lit:C.dim;ctx.fillRect(x-z*.75,y-z*1.1,z*1.5,z*2.2);
+ ctx.fillStyle=C.bat;ctx.fillRect(x-z*.45,y-z*1.3,z*.9,z*.2);ctx.fillRect(x-z*.45,y+z*1.1,z*.9,z*.2);
+ ctx.restore();
+ if(e<.3&&S.mode==='play'&&Math.floor(now*4)%2===0){ctx.strokeStyle=C.danger;ctx.lineWidth=1.5;ctx.strokeRect(x-z*1.3,y-z*1.7,z*2.6,z*3.4)}
+ ctx.fillStyle=C.bar;ctx.fillRect(x-z,y+z*2.1,z*2,2);ctx.fillStyle=e<.3?C.danger:C.lit;ctx.fillRect(x-z,y+z*2.1,z*2*e,2)}
+function bat(b){const x=b.x*W,y=b.y*H,z=Math.min(W,H)*.035,f=Math.sin(b.w)*.7;
+ ctx.fillStyle=C.bat;ctx.beginPath();ctx.moveTo(x-z*1.8,y-z*f);ctx.lineTo(x-z*.4,y+z*.2);ctx.lineTo(x,y-z*.3);ctx.lineTo(x+z*.4,y+z*.2);ctx.lineTo(x+z*1.8,y-z*f);ctx.lineTo(x+z*.3,y+z*.7);ctx.lineTo(x,y+z*.45);ctx.lineTo(x-z*.3,y+z*.7);ctx.closePath();ctx.fill()}
+function draw(){ctx.clearRect(0,0,W,H);const now=performance.now()/1000,m=Math.min(W,H);
+ ctx.fillStyle=C.moon;ctx.beginPath();ctx.arc(W*.86,H*.11,m*.045,0,6.2832);ctx.fill();
+ ctx.fillStyle=C.fly;for(const mo of motes){ctx.globalAlpha=.12+.12*Math.sin(now*1.5+mo.p);ctx.fillRect(mo.x*W,mo.y*H,2,2)}ctx.globalAlpha=1;
+ ctx.fillStyle=C.ground;ctx.fillRect(0,H*.88,W,H*.12);ctx.fillStyle=C.horizon;ctx.fillRect(0,H*.88,W,1);
+ for(const l of S.lan)lantern(l,now);
+ for(const b of S.bats)bat(b);
+ if(S.mode!=='over'){
+  if(S.mode==='play'&&S.trail.length>2){ctx.strokeStyle=C.fly;ctx.lineWidth=1.5;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(S.trail[0].x,S.trail[0].y);for(const p of S.trail)ctx.lineTo(p.x,p.y);ctx.stroke();ctx.globalAlpha=1}
+  if(!(S.inv>0&&Math.floor(now*12)%2)){const x=S.fx*W,y=S.fy*H;ctx.fillStyle=C.fly;ctx.globalAlpha=.16;ctx.beginPath();ctx.arc(x,y,m*.05,0,6.2832);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(x,y,m*.014,0,6.2832);ctx.fill()}}
+ for(const p of S.parts){ctx.globalAlpha=Math.max(0,p.l/.8);ctx.fillStyle=p.c;ctx.fillRect(p.x-1.5,p.y-1.5,3,3)}
+ ctx.globalAlpha=1;ctx.textAlign='center';ctx.font='600 13px "Pretendard Variable",Pretendard,system-ui,sans-serif';ctx.fillStyle=C.text;
+ for(const p of S.pops){ctx.globalAlpha=Math.min(1,p.l*2);ctx.fillText(p.txt,p.x,p.y)}ctx.globalAlpha=1}
+let last=performance.now();
+function loop(n){const dt=Math.max(0,Math.min(.05,(n-last)/1000));last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
