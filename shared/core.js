@@ -101,7 +101,7 @@ function tools(){var host=document.getElementById('tools');if(!host)return;
  sel.addEventListener('change',function(){setLang(sel.value)});host.appendChild(sel);
  if(host.hasAttribute('data-sound')){var b=document.createElement('button');b.id='snd';b.type='button';
   b.addEventListener('click',function(){muted=!muted;store('arcade-mute',muted?'1':'0');paintSnd();if(!muted)sfx.tap()});host.appendChild(b)}}
-window.A={t:t,sfx:sfx,lang:function(){return lang},onLang:function(f){subs.push(f)},unlock:au};
+window.A={t:t,sfx:sfx,lang:function(){return lang},onLang:function(f){subs.push(f)},unlock:au,tone:tone,noise:noise};
 function boot(){tools();apply()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
