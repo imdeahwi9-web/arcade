@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>쇳바람: 폐조선소 FPS 게임 | 로비케이드</title>
+<meta name="description" content="리벳건을 들고 폐조선소에서 열 번의 파도를 막는 1인칭 슈팅 게임. 설치 없이 브라우저에서 바로 합니다.">
+<meta name="theme-color" content="#14181a">
+<link rel="canonical" href="https://rovikade.github.io/arcade/soetbaram/">
+<meta property="og:site_name" content="로비케이드 ROVIKADE">
+<meta property="og:title" content="쇳바람: 폐조선소 FPS 게임">
+<meta property="og:description" content="리벳건을 들고 폐조선소에서 열 번의 파도를 막는 무료 웹 FPS. 친구와 네 명까지 온라인.">
+<meta property="og:image" content="https://rovikade.github.io/arcade/shared/soetbaram-og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>.site{position:absolute;top:clamp(14px,3vh,28px);left:clamp(24px,5.5vw,80px);color:inherit;text-decoration:none;font-size:16px;line-height:44px;opacity:.85;text-shadow:0 1px 8px rgb(10 12 13/.85)}.site:hover,.site:focus-visible{opacity:1;text-decoration:underline}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="game.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+<canvas id="view" aria-label="게임 화면"></canvas>
+
+<div id="load" role="status">
+  <p class="logo">쇳바람</p>
+  <div class="track"><i id="load-bar"></i></div>
+  <p id="load-text">불러오는 중</p>
+  <p id="load-err"></p>
+</div>
+
+<div id="hud" hidden>
+  <div id="hurt"></div>
+  <div id="dirs"></div>
+  <div id="scope"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="mark"><i></i><i></i><i></i><i></i></div>
+  <div id="rel" hidden><i></i></div>
+  <p id="hint" hidden>R 키로 재장전</p>
+
+  <div id="top"><p id="wave"></p><p id="left"></p></div>
+  <div id="boss" hidden><p>대형 권양기</p><div><i id="boss-bar"></i></div></div>
+  <div id="banner"><p></p><p></p></div>
+  <p id="down" hidden></p>
+  <p id="note" role="status"></p>
+  <ol id="team" hidden></ol>
+  <ol id="board" hidden></ol>
+  <p id="grab" hidden>화면을 클릭하면 조작할 수 있습니다</p>
+  <div id="points"><p id="score">0</p><p id="combo"></p><ul id="feed"></ul></div>
+
+  <div id="life"><p><span id="hp">100</span></p><div><i id="hp-bar"></i></div></div>
+  <div id="ammo">
+    <ol id="slots"><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li></ol>
+    <p id="gun"></p>
+    <p class="count"><span id="mag"></span><small id="res"></small></p>
+    <p class="tank">가스통 <span id="tank">2</span><kbd>G</kbd></p>
+  </div>
+
+</div>
+
+<p id="turn">휴대폰을 가로로 돌려 주세요</p>
+
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button data-t="fire" type="button" aria-label="발사"></button>
+  <button data-t="aim" type="button">조준</button>
+  <button data-t="Space" type="button">점프</button>
+  <button data-t="KeyR" type="button">장전</button>
+  <button data-t="KeyG" type="button">가스통</button>
+  <button data-t="KeyQ" type="button">무기</button>
+  <button id="t-pause" type="button" aria-label="일시정지">II</button>
+</div>
+
+<div id="choice" hidden>
+  <h2>정비 하나를 고르세요</h2>
+  <div id="cards"></div>
+  <div class="track"><i id="choice-time"></i></div>
+</div>
+
+<main id="menu" class="screen" hidden>
+  <a class="site" href="../">← 게임 목록</a>
+  <div class="col">
+    <h1>쇳바람</h1>
+    <p class="lead">버려진 공장에서 기계들이 아직 일하고 있습니다. 리벳건을 들고 열 번의 파도를 막으세요.</p>
+    <fieldset><legend>난이도</legend>
+      <label><input type="radio" name="diff" value="easy"><span>쉬움</span></label>
+      <label><input type="radio" name="diff" value="normal"><span>보통</span></label>
+      <label><input type="radio" name="diff" value="hard"><span>어려움</span></label>
+    </fieldset>
+    <fieldset id="maps"><legend>맵</legend></fieldset>
+    <p id="map-line"></p>
+    <div class="row"><button id="play" class="main" type="button">게임 시작</button><button id="online" type="button">온라인</button><button id="open-set" type="button">설정</button></div>
+    <p id="best"></p>
+  </div>
+  <dl class="keys">
+    <dt>이동</dt><dd>W A S D</dd><dt>달리기</dt><dd>Shift</dd><dt>앉기, 미끄러지기</dt><dd>C</dd><dt>점프</dt><dd>Space</dd>
+    <dt>발사, 조준</dt><dd>마우스 왼쪽, 오른쪽</dd><dt>재장전</dt><dd>R</dd><dt>무기 바꾸기</dt><dd>1부터 6, 휠</dd><dt>가스통 던지기</dt><dd>G</dd>
+  </dl>
+</main>
+
+<div id="pause" class="screen" hidden>
+  <div class="col"><h2>일시정지</h2><p id="pause-n" hidden>온라인에서는 게임이 멈추지 않습니다.</p>
+    <div class="stack"><button id="resume" class="main" type="button">계속하기</button><button id="open-set2" type="button">설정</button><button id="quit" type="button">그만두고 나가기</button></div>
+  </div>
+</div>
+
+<div id="net" class="screen" hidden>
+  <div class="col" id="n-in"><h2>온라인</h2>
+    <p class="lead">방을 만들고 코드를 친구에게 보내세요. 네 명까지 함께할 수 있습니다.</p>
+    <p class="field"><label for="n-name">이름</label><input id="n-name" type="text" maxlength="10" autocomplete="off" spellcheck="false"></p>
+    <div class="row"><button id="n-open" class="main" type="button">방 만들기</button></div>
+    <p class="field"><label for="n-enter">방 코드</label><input id="n-enter" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="n-join" type="button">들어가기</button></p>
+    <div class="row"><button id="n-back" type="button">처음 화면</button></div>
+  </div>
+  <div class="col" id="n-room" hidden><p>방 코드</p><h2 id="n-code"></h2>
+    <div class="row"><button id="n-copy" type="button">초대 링크 복사</button></div>
+    <ol id="n-list"></ol>
+    <fieldset><legend>방식</legend><label><input type="radio" name="n-mode" value="coop"><span>협동</span></label><label><input type="radio" name="n-mode" value="pvp"><span>대전</span></label></fieldset>
+    <fieldset id="n-maps"><legend>맵</legend></fieldset>
+    <fieldset id="n-diffs"><legend>난이도</legend><label><input type="radio" name="n-diff" value="easy"><span>쉬움</span></label><label><input type="radio" name="n-diff" value="normal"><span>보통</span></label><label><input type="radio" name="n-diff" value="hard"><span>어려움</span></label></fieldset>
+    <p id="n-wait"></p>
+    <div class="row"><button id="n-go" class="main" type="button">시작하기</button><button id="n-leave" type="button">방 나가기</button></div>
+  </div>
+  <p id="n-msg" role="status"></p>
+</div>
+
+<div id="over" class="screen" hidden>
+  <div class="col"><h2 id="over-t"></h2><p id="over-s" class="lead"></p><ol id="table" hidden></ol><dl id="stats"></dl><p id="over-w" hidden>방장이 방으로 돌아가면 다시 시작할 수 있습니다.</p>
+    <div class="row"><button id="go-on" type="button">계속하기</button><button id="again" class="main" type="button">다시 하기</button><button id="home" type="button">처음 화면</button></div>
+  </div>
+</div>
+
+<div id="set" class="screen" hidden>
+  <div class="col"><h2>설정</h2>
+    <div class="form">
+      <label for="s-sens">시점 감도</label><input id="s-sens" type="range" min="0.2" max="3" step="0.05"><output id="s-sens-o"></output>
+      <label for="s-vol">소리</label><input id="s-vol" type="range" min="0" max="1" step="0.05"><output id="s-vol-o"></output>
+      <label for="s-fov">시야각</label><input id="s-fov" type="range" min="65" max="105" step="1"><output id="s-fov-o"></output>
+      <label for="s-q">화질</label><select id="s-q"><option value="auto">자동</option><option value="low">낮음</option><option value="mid">보통</option><option value="high">높음</option></select><span></span>
+      <label for="s-inv">상하 반전</label><input id="s-inv" type="checkbox"><span></span>
+    </div>
+    <div class="row"><button id="close-set" class="main" type="button">저장하고 닫기</button></div>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
