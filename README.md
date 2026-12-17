@@ -1,4 +1,4 @@
-# 로비케이드 · ROVIKADE
+# 리벳나인 · RIVET9
 
 설치 없이 브라우저에서 바로 하는 무료 3D FPS 게임.
 Free browser games, no install: Steel Wind, Iron Yard. Aim trainer: https://rovikade.github.io/aim/

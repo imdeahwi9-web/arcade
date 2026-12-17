@@ -1,22 +1,22 @@
-/* 로비케이드 공용 모듈: 언어 자동 감지·번역, 효과음, 상단 도구 막대 */
+/* 리벳나인 공용 모듈: 언어 자동 감지·번역, 효과음, 상단 도구 막대 */
 (function(){
 var D={
-ko:{lang:'한국어',arcade:'로비케이드',lead:'설치 없이 바로 하는 원터치 미니게임 세 개. 휴대폰은 탭, PC는 마우스나 스페이스바로 플레이해요.',play:'플레이',footer:'로비케이드 · 모든 게임은 무료입니다.',
+ko:{lang:'한국어',arcade:'리벳나인',lead:'설치 없이 바로 하는 원터치 미니게임 세 개. 휴대폰은 탭, PC는 마우스나 스페이스바로 플레이해요.',play:'플레이',footer:'리벳나인 · 모든 게임은 무료입니다.',
 score:'점수',best:'최고',lives:'목숨',floors:'층',again:'탭해서 다시 하기',newbest:'새 기록!',perfect:'완벽!',combo:'콤보',soundOn:'소리 켜짐',soundOff:'소리 꺼짐',home:'← 게임 목록',
 },
-en:{lang:'English',arcade:'ROVIKADE',lead:'Three one-touch mini games, no install needed. Tap on your phone, or click or press Space on a computer.',play:'Play',footer:'ROVIKADE · All games are free.',
+en:{lang:'English',arcade:'RIVET9',lead:'Three one-touch mini games, no install needed. Tap on your phone, or click or press Space on a computer.',play:'Play',footer:'RIVET9 · All games are free.',
 score:'Score',best:'Best',lives:'Lives',floors:'Layers',again:'Tap to play again',newbest:'New best!',perfect:'Perfect!',combo:'Combo',soundOn:'Sound on',soundOff:'Sound off',home:'← All games',
 },
-ja:{lang:'日本語',arcade:'ROVIKADE',lead:'インストール不要のワンタッチミニゲーム3本。スマホはタップ、PCはマウスかスペースキーで遊べます。',play:'プレイ',footer:'ROVIKADE · すべて無料です。',
+ja:{lang:'日本語',arcade:'RIVET9',lead:'インストール不要のワンタッチミニゲーム3本。スマホはタップ、PCはマウスかスペースキーで遊べます。',play:'プレイ',footer:'RIVET9 · すべて無料です。',
 score:'スコア',best:'ベスト',lives:'ライフ',floors:'段',again:'タップでもう一度',newbest:'新記録！',perfect:'パーフェクト！',combo:'コンボ',soundOn:'サウンド オン',soundOff:'サウンド オフ',home:'← ゲーム一覧',
 },
-zh:{lang:'中文',arcade:'ROVIKADE',lead:'三款免安装的一键小游戏。手机点击即可，电脑用鼠标或空格键游玩。',play:'开始玩',footer:'ROVIKADE · 所有游戏完全免费。',
+zh:{lang:'中文',arcade:'RIVET9',lead:'三款免安装的一键小游戏。手机点击即可，电脑用鼠标或空格键游玩。',play:'开始玩',footer:'RIVET9 · 所有游戏完全免费。',
 score:'分数',best:'最高',lives:'生命',floors:'层',again:'点击再玩一次',newbest:'新纪录！',perfect:'完美！',combo:'连击',soundOn:'声音开',soundOff:'声音关',home:'← 游戏列表',
 },
-es:{lang:'Español',arcade:'ROVIKADE',lead:'Tres minijuegos de un toque, sin instalar nada. Toca en el móvil, o haz clic o pulsa Espacio en el ordenador.',play:'Jugar',footer:'ROVIKADE · Todos los juegos son gratis.',
+es:{lang:'Español',arcade:'RIVET9',lead:'Tres minijuegos de un toque, sin instalar nada. Toca en el móvil, o haz clic o pulsa Espacio en el ordenador.',play:'Jugar',footer:'RIVET9 · Todos los juegos son gratis.',
 score:'Puntos',best:'Récord',lives:'Vidas',floors:'Capas',again:'Toca para jugar otra vez',newbest:'¡Nuevo récord!',perfect:'¡Perfecto!',combo:'Combo',soundOn:'Sonido sí',soundOff:'Sonido no',home:'← Todos los juegos',
 },
-fr:{lang:'Français',arcade:'ROVIKADE',lead:'Trois mini-jeux à une touche, sans installation. Touchez sur mobile, ou cliquez et appuyez sur Espace sur ordinateur.',play:'Jouer',footer:'ROVIKADE · Tous les jeux sont gratuits.',
+fr:{lang:'Français',arcade:'RIVET9',lead:'Trois mini-jeux à une touche, sans installation. Touchez sur mobile, ou cliquez et appuyez sur Espace sur ordinateur.',play:'Jouer',footer:'RIVET9 · Tous les jeux sont gratuits.',
 score:'Score',best:'Record',lives:'Vies',floors:'Étages',again:'Touchez pour rejouer',newbest:'Nouveau record !',perfect:'Parfait !',combo:'Combo',soundOn:'Son activé',soundOff:'Son coupé',home:'← Tous les jeux',
 }
 };
@@ -47,7 +47,7 @@ es:{soet:'Viento de Acero',soetDesc:'Defiende un astillero abandonado de sus má
 fr:{soet:'Vent d’Acier',soetDesc:'Défendez un chantier naval abandonné contre ses machines avec une riveteuse. Jusqu’à quatre joueurs en ligne. Le texte du jeu est en coréen.',aim:'Stand de Visée',aimDesc:'Entraînement à la visée pour FPS : flicks, cibles multiples et suivi.',isNew:'Nouveau'}
 };
 for(var zl in Z)for(var zk in Z[zl])D[zl][zk]=Z[zl][zk];
-var S={"ko": "로비케이드 ROVIKADE | 무료 웹게임 · 3D FPS", "en": "ROVIKADE | Free Browser Games & 3D FPS", "ja": "ROVIKADE | 無料ブラウザゲーム・3D FPS", "zh": "ROVIKADE | 免费网页游戏 · 3D射击", "es": "ROVIKADE | Juegos gratis en el navegador y FPS 3D", "fr": "ROVIKADE | Jeux gratuits dans le navigateur et FPS 3D"};for(var sl in S)D[sl].siteTitle=S[sl];
+var S={"ko": "리벳나인 RIVET9 | 무료 웹게임 · 3D FPS", "en": "RIVET9 | Free Browser Games & 3D FPS", "ja": "RIVET9 | 無料ブラウザゲーム・3D FPS", "zh": "RIVET9 | 免费网页游戏 · 3D射击", "es": "RIVET9 | Juegos gratis en el navegador y FPS 3D", "fr": "RIVET9 | Jeux gratuits dans le navigateur et FPS 3D"};for(var sl in S)D[sl].siteTitle=S[sl];
 var ORDER=['ko','en','ja','zh','es','fr'];
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function detect(){var q=null;try{q=new URLSearchParams(location.search).get('lang')}catch(e){}if(q&&D[q])return q;
